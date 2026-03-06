@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verificador - Ritual Sound</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+
+<style>
+
+body{
+background:#070707;
+font-family:Arial;
+color:white;
+text-align:center;
+margin:0;
+padding:10px;
+}
+
+.ticket{
+
+width:90%;
+max-width:380px;
+
+margin:30px auto;
+padding:20px;
+
+background:linear-gradient(180deg,#0d0d0d,#050505);
+
+border-radius:18px;
+
+box-shadow:
+0 0 20px rgba(255,70,0,0.6),
+0 0 40px rgba(255,70,0,0.3);
+
+}
+
+input,select,button{
+
+width:90%;
+max-width:300px;
+
+padding:12px;
+margin:6px;
+
+border:none;
+border-radius:8px;
+
+background:#111;
+color:white;
+
+}
+
+button{
+
+background:#ff4d00;
+font-weight:bold;
+
+}
+
+#reader{
+
+width:90%;
+max-width:320px;
+margin:auto;
+
+}
+
+.qr canvas{
+
+width:150px !important;
+height:150px !important;
+
+}
+
+@media (max-width:500px){
+
+.event-title{
+font-size:22px;
+}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>VERIFICADOR RITUAL SOUND</h1>
+
+<h3>Escanear boleto</h3>
+
+<div id="reader"></div>
+
+<br>
+
+<h3>Leer QR desde imagen</h3>
+
+<input type="file" id="imagenQR">
+
+<br>
+
+<h3>Buscar por folio</h3>
+
+<input id="folioManual" placeholder="Escribe el folio">
+<button onclick="buscarFolio()">Buscar</button>
+
+<div class="ticket" id="ticket">
+
+<div class="event-title">RITUAL SOUND</div>
+
+<div class="subtitle">
+Rooftop Electronic Experience
+</div>
+
+<div>
+House • Tech • Minimal • Afrohouse
+</div>
+
+<div class="line"></div>
+
+<div class="data">
+
+📅 14 Marzo 2026<br>
+⏰ 5:00 PM<br>
+📍 San Bartolo, Huehuetoca<br><br>
+
+👤 Nombre: <span id="tNombre"></span><br>
+🎫 Acceso: <span id="tAcceso"></span><br>
+💰 Precio: $<span id="tPrecio"></span><br>
+🔢 Folio: <span id="tFolio"></span>
+
+</div>
+
+<div class="qr" id="qr"></div>
+
+</div>
+
+<script>
+
+let db
+
+let request = indexedDB.open("ritualDB",1)
+
+request.onupgradeneeded=function(e){
+
+db=e.target.result
+db.createObjectStore("boletos",{keyPath:"folio"})
+
+}
+
+request.onsuccess=function(e){
+db=e.target.result
+}
+
+function descifrar(texto){
+return atob(texto)
+}
+
+function mostrarBoleto(data){
+
+let partes=data.split("|")
+
+let folio=partes[0]
+let nombre=partes[1]
+let acceso=partes[2]
+let precio=partes[3]
+
+document.getElementById("tNombre").innerText=nombre
+document.getElementById("tAcceso").innerText=acceso
+document.getElementById("tPrecio").innerText=precio
+document.getElementById("tFolio").innerText=folio
+
+document.getElementById("ticket").style.display="block"
+
+document.getElementById("qr").innerHTML=""
+
+QRCode.toCanvas("RS|"+btoa(data),{width:150},function(err,canvas){
+
+document.getElementById("qr").appendChild(canvas)
+
+})
+
+}
+
+function procesarQR(texto){
+
+if(texto.startsWith("RS|")){
+
+let cifrado=texto.split("|")[1]
+
+let data=descifrar(cifrado)
+
+mostrarBoleto(data)
+
+}
+
+}
+
+function onScanSuccess(decodedText){
+
+procesarQR(decodedText)
+
+}
+
+let scanner=new Html5QrcodeScanner(
+"reader",
+{
+fps:10,
+qrbox:250,
+rememberLastUsedCamera:true
+}
+)
+
+scanner.render(onScanSuccess)
+
+document.getElementById("imagenQR").addEventListener("change",function(){
+
+let file=this.files[0]
+
+let html5QrCode=new Html5Qrcode("reader")
+
+html5QrCode.scanFile(file,true)
+.then(decodedText=>{
+
+procesarQR(decodedText)
+
+})
+
+})
+
+function buscarFolio(){
+
+let folio=document.getElementById("folioManual").value
+
+let tx=db.transaction("boletos","readonly")
+
+let store=tx.objectStore("boletos")
+
+let req=store.get(Number(folio))
+
+req.onsuccess=function(){
+
+let data=req.result
+
+if(data){
+
+let texto=data.folio+"|"+data.nombre+"|"+data.acceso+"|"+data.precio
+
+mostrarBoleto(texto)
+
+}else{
+
+alert("Boleto no encontrado")
+
+}
+
+}
+
+}
+
+</script>
+
+</body>
+</html>

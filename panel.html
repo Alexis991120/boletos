@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel Boletos - Ritual Sound</title>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+<style>
+
+body{
+background:#070707;
+font-family:Arial;
+color:white;
+text-align:center;
+margin:0;
+padding:10px;
+}
+
+.ticket{
+
+width:90%;
+max-width:380px;
+
+margin:30px auto;
+padding:20px;
+
+background:linear-gradient(180deg,#0d0d0d,#050505);
+
+border-radius:18px;
+
+box-shadow:
+0 0 20px rgba(255,70,0,0.6),
+0 0 40px rgba(255,70,0,0.3);
+
+}
+
+input,select,button{
+
+width:90%;
+max-width:300px;
+
+padding:12px;
+margin:6px;
+
+border:none;
+border-radius:8px;
+
+background:#111;
+color:white;
+
+}
+
+button{
+
+background:#ff4d00;
+font-weight:bold;
+
+}
+
+#reader{
+
+width:90%;
+max-width:320px;
+margin:auto;
+
+}
+
+.qr canvas{
+
+width:150px !important;
+height:150px !important;
+
+}
+
+@media (max-width:500px){
+
+.event-title{
+font-size:22px;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>RITUAL SOUND – PANEL</h1>
+
+<div class="panel">
+
+<input id="nombre" placeholder="Nombre del cliente">
+
+<select id="acceso">
+<option>General</option>
+<option>VIP</option>
+</select>
+
+<input id="precio" placeholder="Precio">
+
+<br>
+
+<button onclick="crearBoleto()">Generar boleto</button>
+<button onclick="descargar()">Descargar boleto</button>
+
+</div>
+
+<div class="ticket" id="ticket">
+
+<div class="event-title">RITUAL SOUND</div>
+
+<div class="subtitle">
+Rooftop Electronic Experience
+</div>
+
+<div>
+House • Tech • Minimal • Afrohouse
+</div>
+
+<div class="line"></div>
+
+<div class="data">
+
+📅 14 Marzo 2026<br>
+⏰ 5:00 PM<br>
+📍 San Bartolo, Huehuetoca<br><br>
+
+👤 Nombre: <span id="tNombre">---</span><br>
+🎫 Acceso: <span id="tAcceso">---</span><br>
+💰 Precio: $<span id="tPrecio">---</span><br>
+🔢 Folio: <span id="tFolio">---</span>
+
+</div>
+
+<div class="qr" id="qr"></div>
+
+<div class="footer">
+Presenta este QR en el acceso • Boleto único
+</div>
+
+</div>
+
+<script>
+
+let db
+
+let request = indexedDB.open("ritualDB",1)
+
+request.onupgradeneeded = function(e){
+
+db = e.target.result
+
+db.createObjectStore("boletos",{keyPath:"folio"})
+
+}
+
+request.onsuccess = function(e){
+db = e.target.result
+}
+
+function cifrar(texto){
+
+return btoa(texto)
+
+}
+
+function crearBoleto(){
+
+let nombre = document.getElementById("nombre").value
+let acceso = document.getElementById("acceso").value
+let precio = document.getElementById("precio").value
+
+let tx = db.transaction("boletos","readwrite")
+let store = tx.objectStore("boletos")
+
+let count = store.count()
+
+count.onsuccess = function(){
+
+let folio = count.result + 1
+
+store.add({
+
+folio:folio,
+nombre:nombre,
+acceso:acceso,
+precio:precio
+
+})
+
+document.getElementById("tNombre").innerText = nombre
+document.getElementById("tAcceso").innerText = acceso
+document.getElementById("tPrecio").innerText = precio
+document.getElementById("tFolio").innerText = folio
+
+let datos = folio+"|"+nombre+"|"+acceso+"|"+precio
+
+let cifrado = cifrar(datos)
+
+document.getElementById("qr").innerHTML=""
+
+QRCode.toCanvas("RS|"+cifrado,{width:160},function(err,canvas){
+
+document.getElementById("qr").appendChild(canvas)
+
+})
+
+}
+
+}
+
+function descargar(){
+
+html2canvas(document.querySelector("#ticket")).then(canvas=>{
+
+let link = document.createElement("a")
+
+let folio = document.getElementById("tFolio").innerText
+
+link.download = "boleto_"+folio+".png"
+
+link.href = canvas.toDataURL()
+
+link.click()
+
+})
+
+}
+
+</script>
+
+</body>
+</html>
